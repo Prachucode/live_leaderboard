@@ -61,8 +61,6 @@ app.get("/leaderboard/top", async (req, res) => {
         throw new Error("No players found in the leaderboard");
     }
 
-
-    publisher.publish("leaderboardUpdates", JSON.stringify(topPlayers));
     res.status(200).json({ players: topPlayers });
   } catch (error) {
     console.error("Error fetching top players:", error);
