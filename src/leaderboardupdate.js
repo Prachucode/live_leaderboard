@@ -2,11 +2,22 @@ import nodeCron from 'node-cron';
 import { redis } from './app.js';
 import { publisher } from './app.js';
 import {subscriber} from './app.js'
+import {wss} from './app.js'
+import { getLeaderboard } from './app.js';
 // making a promise instead of callback for better error handling and readability
 const channel = "leaderboardUpdates";
+const channel2 = "scoreupdate"
 export const leaderboardUpdate = () => {
      // Subscribe to leaderboard updates once (outside the cron job)
      subscriber.subscribe(channel, (err) => {
+        if (err) {
+            console.error('Error subscribing to channel:', err);
+        } else {
+            console.log('Subscribed to leaderboard updates channel');
+        }
+     });
+
+     subscriber.subscribe(channel2, (err) => {
         if (err) {
             console.error('Error subscribing to channel:', err);
         } else {
@@ -22,6 +33,33 @@ export const leaderboardUpdate = () => {
             console.log("Received leaderboard update: ", payload);
         }
      });
+
+
+
+        subscriber.on("message", async (channel, message) => {
+  console.log("Redis update:", message);
+  const update = JSON.parse(message)
+  const players = await getLeaderboard();
+
+  const payload = {
+    type: "leaderboard_update",
+    players,
+    playerId: update.playerId,
+    score: update.score
+  };
+
+  wss.clients.forEach((client) => {
+    if (client.readyState === 1) {
+      client.send(JSON.stringify(payload));
+      console.log('Send data from server')
+    }
+  });
+}); // backend event communication between websocket 
+     };
+
+
+
+
 
      // Schedule the leaderboard update to run every minute
      nodeCron.schedule('* * * * *', async () => { 
@@ -41,7 +79,7 @@ export const leaderboardUpdate = () => {
         publisher.publish(channel, JSON.stringify(payload));
         
      });
-    }
+    
 
 
 
